@@ -1,0 +1,1716 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web Compiler</title>
+
+<!-- CODEMIRROR -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/eclipse.min.css">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+
+<!-- WAT COMPILER -->
+<script src="https://cdn.jsdelivr.net/npm/wabt@1.0.37/index.js"></script>
+
+<!-- ZIP -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #0b1120;
+    color: #e2e8f0;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+}
+
+header {
+    height: 60px;
+    background: #111827;
+    border-bottom: 1px solid #29364c;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 14px;
+    gap: 10px;
+}
+
+.logo {
+    color: #38bdf8;
+    font-size: 17px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.logo span {
+    color: white;
+}
+
+button {
+    background: #29364c;
+    color: white;
+    border: none;
+    padding: 9px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+button:hover {
+    opacity: .8;
+}
+
+.run {
+    background: #16a34a;
+}
+
+.blue {
+    background: #2563eb;
+}
+
+.red {
+    background: #dc2626;
+}
+
+.toolbar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 185px minmax(0, 1fr) minmax(0, 1fr);
+    height: calc(100vh - 60px);
+}
+
+.sidebar {
+    background: #111827;
+    border-right: 1px solid #29364c;
+    padding: 13px;
+    overflow-y: auto;
+}
+
+.sidebar h3 {
+    color: #94a3b8;
+    font-size: 12px;
+    margin: 10px 0;
+}
+
+.file {
+    padding: 11px 8px;
+    cursor: pointer;
+    border-radius: 5px;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.file:hover,
+.file.active {
+    background: #263449;
+    color: #38bdf8;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid #29364c;
+}
+
+.tabs {
+    min-height: 43px;
+    background: #172238;
+    display: flex;
+    gap: 3px;
+    padding: 5px;
+    overflow-x: auto;
+}
+
+.tab {
+    background: transparent;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+
+.tab.active {
+    background: #334155;
+    color: #38bdf8;
+}
+
+.editor-container {
+    flex: 1;
+    min-height: 0;
+}
+
+.CodeMirror {
+    height: 100%;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.CodeMirror-gutters {
+    background: #111827 !important;
+    border-right: 1px solid #29364c !important;
+}
+
+.editor-info {
+    padding: 7px 10px;
+    background: #111827;
+    color: #4ade80;
+    font-size: 11px;
+}
+
+.panel-title {
+    min-height: 43px;
+    background: #172238;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    gap: 5px;
+}
+
+.preview {
+    flex: 1;
+    min-height: 0;
+    background: white;
+}
+
+iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: white;
+}
+
+.wasm-panel {
+    background: #111827;
+    padding: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.wasm-panel input {
+    width: 100%;
+    padding: 9px;
+    border: 1px solid #334155;
+    background: #0b1120;
+    color: white;
+    border-radius: 5px;
+    outline: none;
+}
+
+.wasm-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.console {
+    height: 190px;
+    display: flex;
+    flex-direction: column;
+    background: #080d18;
+    border-top: 1px solid #29364c;
+}
+
+.console-header {
+    padding: 9px;
+    background: #172238;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+}
+
+.console-output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 9px;
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.log {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid #172238;
+    padding: 3px;
+}
+
+.success {
+    color: #4ade80;
+}
+
+.error {
+    color: #f87171;
+}
+
+.info {
+    color: #38bdf8;
+}
+
+.warning {
+    color: #fbbf24;
+}
+
+.status {
+    height: 23px;
+    padding: 5px 10px;
+    background: #111827;
+    color: #4ade80;
+    font-size: 10px;
+}
+
+#fileInput {
+    display: none;
+}
+
+/* Light theme: semua panel memakai palet terang yang konsisten. */
+.light {
+    background: #f8fafc;
+    color: #1e293b;
+    color-scheme: light;
+}
+
+.light header,
+.light .sidebar,
+.light .tabs,
+.light .panel-title,
+.light .console-header,
+.light .wasm-panel,
+.light .editor-info,
+.light .status {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.light header,
+.light .sidebar,
+.light .section,
+.light .console,
+.light .panel-title,
+.light .tabs {
+    border-color: #cbd5e1;
+}
+
+.light .logo span {
+    color: #1e293b;
+}
+
+.light button {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.light button:hover {
+    background: #cbd5e1;
+    opacity: 1;
+}
+
+.light button.run {
+    background: #16a34a;
+    color: #fff;
+}
+
+.light button.blue {
+    background: #2563eb;
+    color: #fff;
+}
+
+.light button.red {
+    background: #dc2626;
+    color: #fff;
+}
+
+.light .file {
+    color: #334155;
+}
+
+.light .file:hover,
+.light .file.active {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.light .tab {
+    color: #475569;
+}
+
+.light .tab.active {
+    background: #fff;
+    color: #0369a1;
+}
+
+.light .editor-info,
+.light .status {
+    color: #15803d;
+}
+
+.light .CodeMirror {
+    background: #fff;
+    color: #1e293b;
+}
+
+.light .CodeMirror-gutters {
+    background: #f1f5f9 !important;
+    border-right: 1px solid #cbd5e1 !important;
+}
+
+.light .CodeMirror-linenumber {
+    color: #64748b;
+}
+
+.light .wasm-panel input {
+    background: #fff;
+    color: #1e293b;
+    border-color: #cbd5e1;
+}
+
+.light .wasm-panel input::placeholder {
+    color: #94a3b8;
+}
+
+.light .console {
+    background: #fff;
+    color: #1e293b;
+    border-top-color: #cbd5e1;
+}
+
+.light .console-header {
+    border-bottom: 1px solid #cbd5e1;
+}
+
+.light .log {
+    border-bottom-color: #e2e8f0;
+}
+
+.light .success { color: #15803d; }
+.light .error { color: #dc2626; }
+.light .info { color: #0369a1; }
+.light .warning { color: #b45309; }
+
+@media(max-width: 850px) {
+    body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+    }
+
+    header {
+        height: auto;
+        min-height: 60px;
+        flex-wrap: wrap;
+        padding: 10px;
+    }
+
+    .layout {
+        height: auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sidebar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .sidebar h3 {
+        width: 100%;
+    }
+
+    .section {
+        height: 480px;
+        flex: none;
+    }
+
+    .console {
+        height: 160px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">⚡ WEB <span>COMPILER </span></div>
+
+    <div class="toolbar">
+        <button class="run" onclick="runCurrent()">▶ RUN</button>
+        <button class="blue" onclick="downloadZIP()">ZIP</button>
+        <button onclick="toggleTheme()" aria-label="Aktifkan light mode" title="Aktifkan light mode">☀ Light</button>
+    </div>
+</header>
+
+<div class="layout">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+
+    <h3>📁 PROJECT EXPLORER</h3>
+
+    <div class="file active" data-file="html" onclick="openFile('html')">
+        🌐 index.html
+    </div>
+
+    <div class="file" data-file="css" onclick="openFile('css')">
+        🎨 style.css
+    </div>
+
+    <div class="file" data-file="js" onclick="openFile('js')">
+        📜 script.js
+    </div>
+
+    <div class="file" data-file="py" onclick="openFile('py')">
+        🐍 main.py
+    </div>
+
+    <div class="file" data-file="wasm" onclick="openFile('wasm')">
+        ⚙ main.wat
+    </div>
+
+    <hr style="border-color:#334155;margin:15px 0">
+
+    <button style="width:100%" onclick="importFile()">
+        + Import File
+    </button>
+
+    <button style="width:100%;margin-top:7px" onclick="resetProject()">
+        ↻ Reset Project
+    </button>
+
+    <h3 style="margin-top:25px">RUNTIME</h3>
+
+    <div style="font-size:11px;color:#94a3b8;line-height:2">
+        HTML / CSS / JS<br>
+        Python / Pyodide<br>
+        WAT / WABT<br>
+        WebAssembly Runtime
+    </div>
+
+</aside>
+
+<!-- EDITOR -->
+<section class="section">
+
+    <div class="tabs">
+        <button class="tab active" data-tab="html" onclick="openFile('html')">HTML</button>
+        <button class="tab" data-tab="css" onclick="openFile('css')">CSS</button>
+        <button class="tab" data-tab="js" onclick="openFile('js')">JS</button>
+        <button class="tab" data-tab="py" onclick="openFile('py')">PYTHON</button>
+        <button class="tab" data-tab="wasm" onclick="openFile('wasm')">WASM / WAT</button>
+    </div>
+
+    <div class="editor-container">
+        <textarea id="editor"></textarea>
+    </div>
+
+    <div class="wasm-panel" id="wasmPanel">
+
+        <div class="wasm-buttons">
+            <button class="blue" onclick="importWasm()">📂 Upload WAT/WASM</button>
+            <button class="run" onclick="compileWasm()">⚙ Compile</button>
+            <button class="run" onclick="runWasm()">▶ Run WASM</button>
+            <button onclick="downloadWasm()">⬇ Export WASM</button>
+        </div>
+
+        <input id="wasmFunction" value="tambah"
+               placeholder="Function name">
+
+        <input id="wasmArgs" value="[10,20]"
+               placeholder="Arguments JSON">
+
+        <div style="font-size:10px;color:#94a3b8">
+            Editor menerima skrip WAT. File WASM biner diunggah melalui tombol Upload.
+        </div>
+
+    </div>
+
+    <div class="editor-info" id="editorInfo">
+        ● HTML Editor Ready
+    </div>
+
+    <div class="status" id="status">
+        ● Ready
+    </div>
+
+</section>
+
+<!-- OUTPUT -->
+<section class="section">
+
+    <div class="panel-title">
+        <span id="outputTitle">🖥 LIVE PREVIEW</span>
+
+        <div>
+            <button onclick="runCurrent()">⟳</button>
+            <button onclick="fullscreenPreview()">⛶</button>
+        </div>
+    </div>
+
+    <div class="preview">
+        <iframe id="preview" title="HTML Preview" sandbox="allow-scripts"></iframe>
+    </div>
+
+    <div class="console">
+
+        <div class="console-header">
+            <span>⌨ TERMINAL / CONSOLE</span>
+            <button onclick="clearConsole()">Clear</button>
+        </div>
+
+        <div class="console-output" id="consoleOutput">
+            <div class="log info">Web Compiler Pro Max initialized.</div>
+            <div class="log success">Editor ready.</div>
+        </div>
+
+    </div>
+
+</section>
+
+</div>
+
+<input type="file" id="fileInput"
+       accept=".html,.htm,.css,.js,.py,.wat,.wasm">
+
+<script>
+
+// ==========================================
+// 1. DEFAULT PROJECT
+// ==========================================
+
+const defaults = {
+
+html: `<!DOCTYPE html>
+<html>
+<head>
+    <title>My Website</title>
+</head>
+<body>
+    <h1>Hello World!</h1>
+    <p>Web Compiler Pro Max</p>
+    <button onclick="hello()">Click Me</button>
+</body>
+</html>`,
+
+css: `body {
+    background: #0f172a;
+    color: white;
+    text-align: center;
+    padding: 50px;
+    font-family: Arial;
+}
+
+h1 {
+    color: #38bdf8;
+}
+
+button {
+    padding: 12px 25px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}`,
+
+js: `function hello() {
+    alert("Hello from Web Compiler!");
+}
+
+console.log("JavaScript ready!");`,
+
+py: `print("Hello from Python WebAssembly!")
+
+def tambah(a, b):
+    return a + b
+
+print("Hasil:", tambah(100, 200))`,
+
+wasm: `(module
+
+    ;; Penjumlahan
+    (func $tambah
+        (param $a i32)
+        (param $b i32)
+        (result i32)
+
+        local.get $a
+        local.get $b
+        i32.add
+    )
+
+    ;; Pengurangan
+    (func $kurang
+        (param $a i32)
+        (param $b i32)
+        (result i32)
+
+        local.get $a
+        local.get $b
+        i32.sub
+    )
+
+    ;; Perkalian
+    (func $kali
+        (param $a i32)
+        (param $b i32)
+        (result i32)
+
+        local.get $a
+        local.get $b
+        i32.mul
+    )
+
+    ;; Pembagian
+    (func $bagi
+        (param $a i32)
+        (param $b i32)
+        (result i32)
+
+        local.get $a
+        local.get $b
+        i32.div_s
+    )
+
+    ;; Export functions
+    (export "tambah" (func $tambah))
+    (export "kurang" (func $kurang))
+    (export "kali" (func $kali))
+    (export "bagi" (func $bagi))
+)`
+};
+
+// ==========================================
+// 2. PROJECT STORAGE
+// ==========================================
+
+let files;
+
+try {
+    const saved = JSON.parse(
+        localStorage.getItem("WCPM_PROJECT")
+    );
+
+    files = saved && typeof saved === "object"
+        ? {...defaults, ...saved}
+        : {...defaults};
+
+} catch(error) {
+    files = {...defaults};
+}
+
+let current = "html";
+
+let wasmBytes = null;
+let wasmModule = null;
+let wasmInstance = null;
+let wasmDirty = true;
+let wasmKind = "wat";
+
+let wabtRuntime = null;
+let pyodide = null;
+let pythonLoading = null;
+let themeDark = true;
+let suppressEditorChange = false;
+
+// ==========================================
+// 3. CODEMIRROR EDITOR
+// ==========================================
+
+const editor = CodeMirror.fromTextArea(
+    document.getElementById("editor"),
+    {
+        mode: "htmlmixed",
+        theme: "dracula",
+        lineNumbers: true,
+        lineWrapping: true,
+        tabSize: 4,
+        indentUnit: 4,
+        matchBrackets: true,
+        autoCloseTags: true
+    }
+);
+
+function saveProject() {
+    try {
+        localStorage.setItem(
+            "WCPM_PROJECT",
+            JSON.stringify(files)
+        );
+
+        document.getElementById("status").textContent =
+            "● Project saved";
+
+    } catch(error) {
+        document.getElementById("status").textContent =
+            "● Storage error";
+    }
+}
+
+editor.on("change", function() {
+
+    if (suppressEditorChange) return;
+
+    files[current] = editor.getValue();
+
+    if (current === "wasm") {
+        wasmBytes = null;
+        wasmModule = null;
+        wasmInstance = null;
+        wasmDirty = true;
+        wasmKind = "wat";
+    }
+
+    saveProject();
+});
+
+// ==========================================
+// 4. FILE SWITCHING
+// ==========================================
+
+const modes = {
+    html: "htmlmixed",
+    css: "css",
+    js: "javascript",
+    py: "python",
+    wasm: "text/plain"
+};
+
+function setEditorValue(value) {
+    suppressEditorChange = true;
+    editor.setValue(value || "");
+    suppressEditorChange = false;
+}
+
+function openFile(name) {
+
+    if (!Object.hasOwn(files, name)) return;
+
+    current = name;
+
+    if (name === "wasm" && wasmKind === "binary") {
+        setEditorValue(
+            "// Binary WASM loaded.\n" +
+            "// Upload another file or reset to edit WAT."
+        );
+    } else {
+        setEditorValue(files[name]);
+    }
+
+    editor.setOption("mode", modes[name]);
+
+    document.querySelectorAll(".file").forEach(element => {
+        element.classList.toggle(
+            "active",
+            element.dataset.file === name
+        );
+    });
+
+    document.querySelectorAll(".tab").forEach(element => {
+        element.classList.toggle(
+            "active",
+            element.dataset.tab === name
+        );
+    });
+
+    document.getElementById("wasmPanel").style.display =
+        name === "wasm" ? "flex" : "none";
+
+    const labels = {
+        html: "HTML Editor",
+        css: "CSS Editor",
+        js: "JavaScript Editor",
+        py: "Python Editor",
+        wasm: "WASM / WAT Editor"
+    };
+
+    document.getElementById("editorInfo").textContent =
+        "● " + labels[name];
+
+    document.getElementById("outputTitle").textContent =
+        name === "html" || name === "css" || name === "js"
+        ? "🖥 LIVE PREVIEW"
+        : name === "wasm"
+        ? "⚙ WEBASSEMBLY RUNTIME"
+        : "🐍 PYTHON RUNTIME";
+
+    editor.refresh();
+    editor.focus();
+}
+
+// ==========================================
+// 5. TERMINAL
+// ==========================================
+
+function log(message, type = "info") {
+
+    const output = document.getElementById("consoleOutput");
+
+    const line = document.createElement("div");
+
+    line.className = "log " + type;
+    line.textContent = String(message);
+
+    output.appendChild(line);
+
+    output.scrollTop = output.scrollHeight;
+}
+
+function clearConsole() {
+    document.getElementById("consoleOutput").innerHTML = "";
+}
+
+// ==========================================
+// 6. HTML / CSS / JS
+// ==========================================
+
+function runWeb() {
+
+    const html = files.html;
+    const css = files.css.replace(/<\/style/gi, "<\\/style");
+    const js = files.js.replace(/<\/script/gi, "<\\/script");
+
+    const bridge = `
+<script>
+(function() {
+    ["log","info","warn","error"].forEach(function(type) {
+        const original = console[type].bind(console);
+
+        console[type] = function(...args) {
+            parent.postMessage({
+                source: "WCPM_CONSOLE",
+                level: type,
+                message: args.map(value => {
+                    if (typeof value === "object" && value !== null) {
+                        try {
+                            return JSON.stringify(value);
+                        } catch(e) {
+                            return String(value);
+                        }
+                    }
+                    return String(value);
+                }).join(" ")
+            }, "*");
+
+            original(...args);
+        };
+    });
+
+    window.addEventListener("error", function(event) {
+        parent.postMessage({
+            source: "WCPM_CONSOLE",
+            level: "error",
+            message: event.message
+        }, "*");
+    });
+
+    window.addEventListener("unhandledrejection", function(event) {
+        parent.postMessage({
+            source: "WCPM_CONSOLE",
+            level: "error",
+            message: String(event.reason)
+        }, "*");
+    });
+})();
+<\/script>`;
+
+    let output = html;
+
+    const style = "<style>" + css + "</style>";
+
+    if (/<head[\s>]/i.test(output)) {
+        output = output.replace(
+            /<head([^>]*)>/i,
+            "<head$1>" + style + bridge
+        );
+    } else {
+        output = "<head>" + style + bridge + "</head>" + output;
+    }
+
+    const script = "<script>" + js + "<\/script>";
+
+    if (/<\/body>/i.test(output)) {
+        output = output.replace(
+            /<\/body>/i,
+            script + "</body>"
+        );
+    } else {
+        output += script;
+    }
+
+    document.getElementById("preview").srcdoc = output;
+
+    log("Web project executed.", "success");
+}
+
+// Receive preview console
+window.addEventListener("message", function(event) {
+
+    const preview = document.getElementById("preview");
+
+    if (event.source !== preview.contentWindow) return;
+
+    const data = event.data;
+
+    if (!data || data.source !== "WCPM_CONSOLE") return;
+
+    const type =
+        data.level === "error" ? "error" :
+        data.level === "warn" ? "warning" :
+        "success";
+
+    log(data.message, type);
+});
+
+// ==========================================
+// 7. PYTHON / PYODIDE
+// ==========================================
+
+async function loadPython() {
+
+    if (pyodide) return pyodide;
+
+    if (pythonLoading) return pythonLoading;
+
+    log("Loading Python WebAssembly...", "info");
+
+    pythonLoading = (async function() {
+
+        if (typeof loadPyodide === "undefined") {
+
+            await new Promise((resolve, reject) => {
+
+                const script = document.createElement("script");
+
+                script.src =
+                    "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js";
+
+                script.onload = resolve;
+                script.onerror = () =>
+                    reject(new Error("Pyodide download failed"));
+
+                document.head.appendChild(script);
+            });
+        }
+
+        pyodide = await loadPyodide();
+
+        log("Python runtime loaded.", "success");
+
+        return pyodide;
+
+    })();
+
+    try {
+        return await pythonLoading;
+
+    } catch(error) {
+        pythonLoading = null;
+        throw error;
+    }
+}
+
+async function runPython() {
+
+    try {
+
+        log("Starting Python...", "info");
+
+        const runtime = await loadPython();
+
+        runtime.setStdout({
+            batched: text => log(text, "success")
+        });
+
+        runtime.setStderr({
+            batched: text => log(text, "error")
+        });
+
+        await runtime.runPythonAsync(files.py);
+
+        log("Python execution completed.", "success");
+
+    } catch(error) {
+        log("PYTHON ERROR: " + error.message, "error");
+    }
+}
+
+// ==========================================
+// 8. WABT COMPILER
+// ==========================================
+
+async function loadWabt() {
+
+    if (wabtRuntime) return wabtRuntime;
+
+    if (typeof WabtModule === "undefined") {
+        throw new Error(
+            "WABT tidak ditemukan. Periksa koneksi internet."
+        );
+    }
+
+    wabtRuntime = await WabtModule();
+
+    return wabtRuntime;
+}
+
+// ==========================================
+// 9. COMPILE WAT TO WASM
+// ==========================================
+
+async function compileWasm() {
+
+    try {
+
+        if (wasmKind === "binary" && wasmBytes) {
+            log("Binary WASM sudah tersedia.", "success");
+            return true;
+        }
+
+        const source = editor.getValue();
+
+        if (!source.trim()) {
+            throw new Error("WAT source kosong.");
+        }
+
+        files.wasm = source;
+        saveProject();
+
+        log("WAT compiler started...", "info");
+
+        const wabt = await loadWabt();
+
+        let parsed;
+
+        try {
+
+            parsed = wabt.parseWat(
+                "module.wat",
+                source
+            );
+
+            parsed.resolveNames();
+            parsed.validate();
+
+            const result = parsed.toBinary({
+                log: false,
+                write_debug_names: true
+            });
+
+            wasmBytes = result.buffer;
+
+        } finally {
+
+            if (parsed) {
+                parsed.destroy();
+            }
+        }
+
+        wasmKind = "wat";
+        wasmDirty = false;
+
+        wasmModule = null;
+        wasmInstance = null;
+
+        log("Compilation successful!", "success");
+
+        log(
+            "Binary size: " + wasmBytes.byteLength + " bytes",
+            "info"
+        );
+
+        document.getElementById("status").textContent =
+            "● WASM Compile Success";
+
+        return true;
+
+    } catch(error) {
+
+        wasmBytes = null;
+        wasmModule = null;
+        wasmInstance = null;
+        wasmDirty = true;
+
+        log("COMPILER ERROR: " + error.message, "error");
+
+        document.getElementById("status").textContent =
+            "● Compilation Failed";
+
+        return false;
+    }
+}
+
+// ==========================================
+// 10. UPLOAD WAT / WASM
+// ==========================================
+
+function importWasm() {
+
+    const input = document.createElement("input");
+
+    input.type = "file";
+    input.accept = ".wat,.wasm";
+
+    input.onchange = async function() {
+
+        const file = input.files[0];
+
+        if (!file) return;
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        try {
+
+            if (extension === "wat") {
+
+                const source = await file.text();
+
+                wasmBytes = null;
+                wasmModule = null;
+                wasmInstance = null;
+
+                wasmKind = "wat";
+                wasmDirty = true;
+
+                files.wasm = source;
+
+                openFile("wasm");
+
+                log(
+                    "WAT uploaded: " + file.name,
+                    "success"
+                );
+
+            } else if (extension === "wasm") {
+
+                const buffer = await file.arrayBuffer();
+
+                // Validate binary format
+                if (!WebAssembly.validate(buffer)) {
+                    throw new Error(
+                        "File bukan WASM binary yang valid."
+                    );
+                }
+
+                wasmBytes = buffer;
+                wasmModule = null;
+                wasmInstance = null;
+
+                wasmKind = "binary";
+                wasmDirty = false;
+
+                openFile("wasm");
+
+                log(
+                    "WASM uploaded: " + file.name,
+                    "success"
+                );
+
+            } else {
+                throw new Error("Format file tidak didukung.");
+            }
+
+        } catch(error) {
+            log("UPLOAD ERROR: " + error.message, "error");
+        }
+    };
+
+    input.click();
+}
+
+// ==========================================
+// 11. WASM RUNTIME
+// ==========================================
+
+async function runWasm() {
+
+    try {
+
+        if (!wasmBytes || wasmDirty) {
+
+            const compiled = await compileWasm();
+
+            if (!compiled) return;
+        }
+
+        log("Loading WebAssembly module...", "info");
+
+        wasmModule = await WebAssembly.compile(wasmBytes);
+
+        const imports = WebAssembly.Module.imports(wasmModule);
+        const exports = WebAssembly.Module.exports(wasmModule);
+
+        log("Module validation successful.", "success");
+
+        log("Exported functions:", "info");
+
+        exports.forEach(item => {
+            log(item.name + " [" + item.kind + "]", "info");
+        });
+
+        if (imports.length > 0) {
+
+            log("Module requires imports:", "warning");
+
+            imports.forEach(item => {
+                log(
+                    item.module + "." + item.name +
+                    " [" + item.kind + "]",
+                    "warning"
+                );
+            });
+
+            throw new Error(
+                "Modul membutuhkan import eksternal. " +
+                "Runtime ini mendukung modul tanpa import; " +
+                "WASI/custom imports memerlukan runtime tambahan."
+            );
+        }
+
+        const instance = await WebAssembly.instantiate(
+            wasmModule,
+            {}
+        );
+
+        wasmInstance = instance;
+
+        const exported = wasmInstance.exports;
+
+        const functionName =
+            document.getElementById("wasmFunction")
+                .value.trim() || "tambah";
+
+        let args;
+
+        try {
+            args = JSON.parse(
+                document.getElementById("wasmArgs")
+                    .value.trim() || "[10,20]"
+            );
+        } catch(error) {
+            throw new Error("Arguments JSON tidak valid.");
+        }
+
+        if (!Array.isArray(args)) {
+            throw new Error("Arguments harus berupa array.");
+        }
+
+        if (typeof exported[functionName] !== "function") {
+            throw new Error(
+                "Export function tidak ditemukan: " + functionName
+            );
+        }
+
+        log("Executing: " + functionName, "info");
+
+        const result = exported[functionName](...args);
+
+        log("Arguments: " + JSON.stringify(args), "info");
+
+        log("RESULT: " + String(result), "success");
+
+        if (exported.memory instanceof WebAssembly.Memory) {
+            log(
+                "Memory: " +
+                exported.memory.buffer.byteLength +
+                " bytes",
+                "info"
+            );
+        }
+
+        document.getElementById("status").textContent =
+            "● WASM Runtime Success";
+
+    } catch(error) {
+
+        log("WASM RUNTIME ERROR: " + error.message, "error");
+
+        document.getElementById("status").textContent =
+            "● WASM Runtime Error";
+    }
+}
+
+// ==========================================
+// 12. EXPORT WASM
+// ==========================================
+
+function downloadWasm() {
+
+    if (!wasmBytes) {
+        log("Compile or upload WASM first.", "warning");
+        return;
+    }
+
+    const blob = new Blob(
+        [wasmBytes],
+        {type: "application/wasm"}
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "module.wasm";
+
+    link.click();
+
+    setTimeout(() => {
+        URL.revokeObjectURL(url);
+    }, 1000);
+
+    log("WASM binary exported.", "success");
+}
+
+// ==========================================
+// 13. RUN CURRENT LANGUAGE
+// ==========================================
+
+function runCurrent() {
+
+    if (current === "html" ||
+        current === "css" ||
+        current === "js") {
+
+        files[current] = editor.getValue();
+
+        saveProject();
+
+        clearConsole();
+        runWeb();
+
+    } else if (current === "py") {
+
+        files.py = editor.getValue();
+
+        saveProject();
+
+        clearConsole();
+        runPython();
+
+    } else if (current === "wasm") {
+
+        files.wasm = editor.getValue();
+
+        saveProject();
+
+        clearConsole();
+        runWasm();
+    }
+}
+
+// ==========================================
+// 14. IMPORT FILE
+// ==========================================
+
+function importFile() {
+
+    const input = document.getElementById("fileInput");
+
+    input.onchange = async function() {
+
+        const file = input.files[0];
+
+        if (!file) return;
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        try {
+
+            if (extension === "wasm" || extension === "wat") {
+
+                importWasmFile(file);
+                return;
+            }
+
+            const target =
+                extension === "htm" ? "html" : extension;
+
+            if (!["html","css","js","py"].includes(target)) {
+                throw new Error("File format tidak didukung.");
+            }
+
+            const source = await file.text();
+
+            files[target] = source;
+
+            saveProject();
+            openFile(target);
+
+            log(
+                file.name + " imported successfully.",
+                "success"
+            );
+
+        } catch(error) {
+            log("IMPORT ERROR: " + error.message, "error");
+        }
+
+        input.value = "";
+    };
+
+    input.click();
+}
+
+async function importWasmFile(file) {
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (extension === "wat") {
+
+        files.wasm = await file.text();
+
+        wasmBytes = null;
+        wasmModule = null;
+        wasmInstance = null;
+
+        wasmKind = "wat";
+        wasmDirty = true;
+
+        saveProject();
+        openFile("wasm");
+
+        log("WAT imported.", "success");
+
+    } else {
+
+        const buffer = await file.arrayBuffer();
+
+        if (!WebAssembly.validate(buffer)) {
+            throw new Error("Invalid WASM binary.");
+        }
+
+        wasmBytes = buffer;
+
+        wasmModule = null;
+        wasmInstance = null;
+
+        wasmKind = "binary";
+        wasmDirty = false;
+
+        openFile("wasm");
+
+        log("WASM binary imported.", "success");
+    }
+}
+
+// ==========================================
+// 15. EXPORT PROJECT ZIP
+// ==========================================
+
+async function downloadZIP() {
+
+    if (typeof JSZip === "undefined") {
+        log("JSZip library unavailable.", "error");
+        return;
+    }
+
+    if (current !== "wasm") {
+        files[current] = editor.getValue();
+    } else if (wasmKind === "wat") {
+        files.wasm = editor.getValue();
+    }
+
+    saveProject();
+
+    try {
+
+        const zip = new JSZip();
+
+        zip.file("index.html", files.html);
+        zip.file("style.css", files.css);
+        zip.file("script.js", files.js);
+        zip.file("main.py", files.py);
+        zip.file("main.wat", files.wasm);
+
+        if (wasmBytes) {
+            zip.file(
+                "module.wasm",
+                new Uint8Array(wasmBytes)
+            );
+        }
+
+        zip.file("README.txt",
+`WEB COMPILER PRO MAX
+
+Files:
+index.html
+style.css
+script.js
+main.py
+main.wat
+module.wasm (if compiled or uploaded)
+
+Runtime:
+HTML / CSS / JavaScript
+Python / Pyodide
+WebAssembly / WAT
+`);
+
+        const blob = await zip.generateAsync({
+            type: "blob"
+        });
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "web-compiler-pro-max.zip";
+
+        link.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        log("Project ZIP exported.", "success");
+
+    } catch(error) {
+        log("ZIP ERROR: " + error.message, "error");
+    }
+}
+
+// ==========================================
+// 16. RESET PROJECT
+// ==========================================
+
+function resetProject() {
+
+    if (!confirm("Reset all project files?")) return;
+
+    files = {...defaults};
+
+    wasmBytes = null;
+    wasmModule = null;
+    wasmInstance = null;
+
+    wasmKind = "wat";
+    wasmDirty = true;
+
+    saveProject();
+
+    clearConsole();
+
+    openFile("html");
+
+    document.getElementById("preview").srcdoc = "";
+
+    log("Project reset successfully.", "success");
+}
+
+// ==========================================
+// 17. THEME
+// ==========================================
+
+function toggleTheme() {
+
+    themeDark = !themeDark;
+
+    document.body.classList.toggle(
+        "light",
+        !themeDark
+    );
+
+    editor.setOption(
+        "theme",
+        themeDark ? "dracula" : "eclipse"
+    );
+
+    const themeButton = document.querySelector("header .toolbar button:last-child");
+    if (themeButton) {
+        themeButton.textContent = themeDark ? "☀ Light" : "🌙 Dark";
+        themeButton.setAttribute(
+            "aria-label",
+            themeDark ? "Aktifkan light mode" : "Aktifkan dark mode"
+        );
+        themeButton.title = themeDark ? "Aktifkan light mode" : "Aktifkan dark mode";
+    }
+}
+
+// ==========================================
+// 18. FULLSCREEN
+// ==========================================
+
+function fullscreenPreview() {
+
+    const preview = document.getElementById("preview");
+
+    if (!document.fullscreenElement) {
+
+        if (preview.requestFullscreen) {
+            preview.requestFullscreen();
+        }
+
+    } else {
+        document.exitFullscreen();
+    }
+}
+
+// ==========================================
+// 19. KEYBOARD SHORTCUT
+// ==========================================
+
+document.addEventListener("keydown", function(event) {
+
+    if ((event.ctrlKey || event.metaKey) &&
+        event.key === "Enter") {
+
+        event.preventDefault();
+
+        runCurrent();
+    }
+
+    if ((event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "s") {
+
+        event.preventDefault();
+
+        if (current !== "wasm" || wasmKind === "wat") {
+            files[current] = editor.getValue();
+        }
+
+        saveProject();
+
+        log("Project saved.", "success");
+    }
+});
+
+// ==========================================
+// 20. START APPLICATION
+// ==========================================
+
+openFile("html");
+
+runWeb();
+
+log("Web Compiler Pro Max ready.", "success");
+log("WAT compiler: WABT", "info");
+log("WASM runtime: Native WebAssembly API", "info");
+log("Python runtime: Pyodide (lazy loading)", "info");
+
+</script>
+
+</body>
+</html>
